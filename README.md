@@ -16,7 +16,7 @@ DICT-SIAMS is the Smart Inventory and Asset Management System. This repository c
 
 ```powershell
 git clone https://github.com/Barods/DICT-Siams-new.git
-cd DICT-Siams-new-new
+cd DICT-Siams-new
 ```
 
 ## Configure and run the backend
