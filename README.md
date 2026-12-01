@@ -5,6 +5,11 @@ DICT-SIAMS is the Smart Inventory and Asset Management System. This repository c
 - `backend/` — Django REST API and database migrations
 - `frontend/` — React/Vite user interface
 
+The frontend is published with GitHub Pages at
+https://barods.github.io/DICT-Siams-new/. This is a frontend-only preview; login,
+inventory data, and other API features require the Django backend to be hosted
+separately and are not available on the GitHub Pages site.
+
 ## Requirements
 
 - Git

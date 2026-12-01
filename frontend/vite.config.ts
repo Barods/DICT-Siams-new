@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
-  appType: "spa",
+  base: '/DICT-Siams-new/',
+  appType: 'spa',
   plugins: [react()],
 })
