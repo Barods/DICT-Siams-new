@@ -120,6 +120,54 @@ type AppNotification = {
   read: boolean
 }
 
+type CurrentUser = {
+  id: number
+  first_name: string
+  last_name: string
+  email: string
+  position: string
+  office: number
+  acc_lvl: number
+  is_superuser: boolean
+}
+
+type ManagedUser = {
+  id: number
+  email: string
+  first_name: string
+  last_name: string
+  position: string
+  office: number
+  acc_lvl: number
+  is_active: boolean
+  is_staff: boolean
+  is_superuser: boolean
+}
+
+type UserDraft = {
+  first_name: string
+  last_name: string
+  email: string
+  position: string
+  office: string
+  acc_lvl: string
+  is_active: boolean
+  password: string
+}
+
+type OfficeOption = { officeID: number; name: string }
+
+const accessLevels = [
+  { value: '0', label: 'Administrator' },
+  { value: '1', label: 'Access level 1' },
+  { value: '2', label: 'Access level 2' },
+  { value: '3', label: 'Standard user' },
+] as const
+
+function accessLevelName(level: number): string {
+  return accessLevels.find((accessLevel) => Number(accessLevel.value) === level)?.label ?? `Access level ${level}`
+}
+
 const requestStatuses: Array<'All' | RequestStatus> = [
   'All',
   'Pending',
@@ -211,6 +259,28 @@ export default function App() {
   const [profileForm, setProfileForm] = useState(profile)
   const [activeSettingsTab, setActiveSettingsTab] = useState('Profile')
   const [settingsSaved, setSettingsSaved] = useState(false)
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null)
+  const [managedUsers, setManagedUsers] = useState<ManagedUser[]>([])
+  const [managementOffices, setManagementOffices] = useState<OfficeOption[]>([])
+  const [usersLoading, setUsersLoading] = useState(false)
+  const [usersError, setUsersError] = useState('')
+  const [usersNotice, setUsersNotice] = useState('')
+  const [usersSearch, setUsersSearch] = useState('')
+  const [usersStatusFilter, setUsersStatusFilter] = useState<'All' | 'Active' | 'Inactive'>('All')
+  const [usersAccessFilter, setUsersAccessFilter] = useState('All')
+  const [userFormOpen, setUserFormOpen] = useState(false)
+  const [editingUserId, setEditingUserId] = useState<number | null>(null)
+  const [userSaving, setUserSaving] = useState(false)
+  const [userDraft, setUserDraft] = useState<UserDraft>({
+    first_name: '',
+    last_name: '',
+    email: '',
+    position: '',
+    office: '',
+    acc_lvl: '3',
+    is_active: true,
+    password: '',
+  })
   const [items, setItems] = useState<InventoryItem[]>([])
   const [assets, setAssets] = useState<Asset[]>([])
   const [requests, setRequests] = useState<AssetRequest[]>([])
@@ -287,28 +357,21 @@ export default function App() {
     setDataLoading(true)
     setApiError('')
 
-    type CurrentUser = {
-      first_name: string
-      last_name: string
-      email: string
-      position: string
-      office: number
-    }
-    type Office = { officeID: number; name: string }
-
     Promise.all([
       apiRequest<InventoryItem[]>('/inventory/items/'),
       apiRequest<Asset[]>('/inventory/assets/'),
       apiRequest<AssetRequest[]>('/inventory/requests/'),
       apiRequest<MaintenanceOrder[]>('/inventory/maintenance/'),
       apiRequest<CurrentUser>('/auth/users/me/'),
-      apiRequest<Office[]>('/office/all/'),
+      apiRequest<OfficeOption[]>('/office/all/'),
     ]).then(([loadedItems, loadedAssets, loadedRequests, loadedOrders, user, offices]) => {
       if (cancelled) return
       setItems(loadedItems)
       setAssets(loadedAssets)
       setRequests(loadedRequests)
       setMaintenanceOrders(loadedOrders)
+      setCurrentUser(user)
+      setManagementOffices(offices)
       const currentProfile = {
         name: `${user.first_name} ${user.last_name}`.trim(),
         email: user.email,
@@ -335,6 +398,35 @@ export default function App() {
       cancelled = true
     }
   }, [accessToken])
+
+  useEffect(() => {
+    if (!accessToken || activeSettingsTab !== 'User Management' || !currentUser) return
+    if (currentUser.acc_lvl !== 0 && !currentUser.is_superuser) {
+      setUsersError('Only a SIAMS administrator can manage user accounts.')
+      return
+    }
+
+    let cancelled = false
+    setUsersLoading(true)
+    setUsersError('')
+    Promise.all([
+      apiRequest<ManagedUser[]>('/users/all/'),
+      apiRequest<OfficeOption[]>('/office/all/'),
+    ]).then(([users, offices]) => {
+      if (cancelled) return
+      setManagedUsers(users)
+      setManagementOffices(offices)
+    }).catch((error: unknown) => {
+      if (cancelled) return
+      setUsersError(error instanceof Error ? error.message : 'Unable to load user accounts.')
+    }).finally(() => {
+      if (!cancelled) setUsersLoading(false)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [accessToken, activeSettingsTab, currentUser])
 
   useEffect(() => {
     if (!items.some((item) => String(item.pk) === requestItemPk)) {
@@ -371,6 +463,17 @@ export default function App() {
       .toLowerCase()
       .includes(searchTerm.toLowerCase())
     return matchesStatus && matchesSearch
+  })
+  const canManageUsers = Boolean(currentUser && (currentUser.acc_lvl === 0 || currentUser.is_superuser))
+  const filteredManagedUsers = managedUsers.filter((user) => {
+    const search = usersSearch.trim().toLowerCase()
+    const matchesSearch = !search || `${user.first_name} ${user.last_name} ${user.email} ${user.position}`
+      .toLowerCase()
+      .includes(search)
+    const matchesStatus = usersStatusFilter === 'All'
+      || (usersStatusFilter === 'Active' ? user.is_active : !user.is_active)
+    const matchesAccess = usersAccessFilter === 'All' || String(user.acc_lvl) === usersAccessFilter
+    return matchesSearch && matchesStatus && matchesAccess
   })
   const getInventoryImage = (assetName: string) =>
     items.find((item) => item.name === assetName)?.image
@@ -508,6 +611,126 @@ export default function App() {
       contactNumber: '',
       employeeId: '',
     })
+    setCurrentUser(null)
+    setManagedUsers([])
+    setManagementOffices([])
+  }
+
+  function openUserForm(user?: ManagedUser) {
+    setUsersError('')
+    setUsersNotice('')
+    setEditingUserId(user?.id ?? null)
+    setUserDraft(user ? {
+      first_name: user.first_name,
+      last_name: user.last_name,
+      email: user.email,
+      position: user.position,
+      office: String(user.office),
+      acc_lvl: String(user.acc_lvl),
+      is_active: user.is_active,
+      password: '',
+    } : {
+      first_name: '',
+      last_name: '',
+      email: '',
+      position: '',
+      office: managementOffices[0] ? String(managementOffices[0].officeID) : '',
+      acc_lvl: '3',
+      is_active: true,
+      password: '',
+    })
+    setUserFormOpen(true)
+  }
+
+  async function submitUserForm(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setUsersError('')
+    setUsersNotice('')
+    if (!userDraft.office) {
+      setUsersError('Create or select an office before saving this account.')
+      return
+    }
+    if (editingUserId === null && !userDraft.password) {
+      setUsersError('Set an initial password for the new account.')
+      return
+    }
+
+    const payload: Record<string, unknown> = {
+      first_name: userDraft.first_name.trim(),
+      last_name: userDraft.last_name.trim(),
+      email: userDraft.email.trim(),
+      position: userDraft.position.trim(),
+      office: Number(userDraft.office),
+      acc_lvl: Number(userDraft.acc_lvl),
+      is_active: userDraft.is_active,
+    }
+    if (userDraft.password) payload.password = userDraft.password
+
+    setUserSaving(true)
+    try {
+      const savedUser = await apiRequest<ManagedUser>(
+        editingUserId === null ? '/users/all/' : `/users/update/${editingUserId}/`,
+        {
+          method: editingUserId === null ? 'POST' : 'PUT',
+          body: payload,
+        },
+      )
+      setManagedUsers((users) => editingUserId === null
+        ? [...users, savedUser].sort((a, b) => a.id - b.id)
+        : users.map((user) => user.id === savedUser.id ? savedUser : user))
+      setUsersNotice(editingUserId === null ? 'User account created.' : 'User account updated.')
+      setUserFormOpen(false)
+    } catch (error) {
+      setUsersError(error instanceof Error ? error.message : 'Unable to save the user account.')
+    } finally {
+      setUserSaving(false)
+    }
+  }
+
+  async function toggleUserStatus(user: ManagedUser) {
+    if (user.id === currentUser?.id) {
+      setUsersError('You cannot deactivate your own account.')
+      return
+    }
+    setUsersError('')
+    setUsersNotice('')
+    try {
+      const updatedUser = await apiRequest<ManagedUser>(`/users/update/${user.id}/`, {
+        method: 'PUT',
+        body: { is_active: !user.is_active },
+      })
+      setManagedUsers((users) => users.map((entry) => entry.id === updatedUser.id ? updatedUser : entry))
+      setUsersNotice(`Account ${updatedUser.is_active ? 'activated' : 'deactivated'}.`)
+    } catch (error) {
+      setUsersError(error instanceof Error ? error.message : 'Unable to update account status.')
+    }
+  }
+
+  async function deleteManagedUser(user: ManagedUser) {
+    if (user.id === currentUser?.id) {
+      setUsersError('You cannot delete your own account.')
+      return
+    }
+    if (user.is_superuser) {
+      setUsersError('Superuser accounts cannot be deleted from User Management.')
+      return
+    }
+    const activeAdministrators = managedUsers.filter((entry) => entry.is_active && entry.acc_lvl === 0)
+    if (user.acc_lvl === 0 && user.is_active && activeAdministrators.length <= 1) {
+      setUsersError('Keep at least one active administrator account.')
+      return
+    }
+    if (!window.confirm(`Permanently delete the account for ${user.first_name} ${user.last_name}?`)) return
+
+    setUsersError('')
+    setUsersNotice('')
+    try {
+      await apiRequest<void>(`/users/update/${user.id}/`, { method: 'DELETE' })
+      setManagedUsers((users) => users.filter((entry) => entry.id !== user.id))
+      setUsersNotice('User account deleted.')
+    } catch (error) {
+      setUsersError(error instanceof Error ? error.message : 'Unable to delete the user account.')
+    }
   }
 
   async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
@@ -1484,7 +1707,216 @@ export default function App() {
                 ))}
               </aside>
 
-              {activeSettingsTab === 'Audit Log' ? (
+              {activeSettingsTab === 'User Management' ? (
+                <section className="settings-main-panel settings-users-panel">
+                  {!currentUser ? (
+                    <p className="settings-users-state" role="status">Loading your account permissions…</p>
+                  ) : !canManageUsers ? (
+                    <div className="settings-users-state" role="alert">
+                      <h2>Administrator access required</h2>
+                      <p>User account management is available to SIAMS administrators only.</p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="settings-users-heading">
+                        <div>
+                          <h2>User Management</h2>
+                          <p>Create accounts, update access levels, and manage account status.</p>
+                        </div>
+                        <button type="button" className="primary-button" onClick={() => openUserForm()}>
+                          <Plus size={16} />
+                          Add user
+                        </button>
+                      </div>
+
+                      <div className="settings-user-stats">
+                        <article><span>Total accounts</span><strong>{managedUsers.length}</strong></article>
+                        <article><span>Active</span><strong>{managedUsers.filter((user) => user.is_active).length}</strong></article>
+                        <article><span>Inactive</span><strong>{managedUsers.filter((user) => !user.is_active).length}</strong></article>
+                        <article><span>Administrators</span><strong>{managedUsers.filter((user) => user.acc_lvl === 0 || user.is_superuser).length}</strong></article>
+                      </div>
+
+                      {usersError && <p className="settings-users-message error" role="alert">{usersError}</p>}
+                      {usersNotice && <p className="settings-users-message success" role="status">{usersNotice}</p>}
+
+                      <div className="settings-users-toolbar">
+                        <label className="settings-users-search">
+                          <Search size={16} />
+                          <input
+                            type="search"
+                            aria-label="Search users"
+                            placeholder="Search name, email, or position"
+                            value={usersSearch}
+                            onChange={(event) => setUsersSearch(event.target.value)}
+                          />
+                        </label>
+                        <label className="settings-users-filter">
+                          <span>Status</span>
+                          <select value={usersStatusFilter} onChange={(event) => setUsersStatusFilter(event.target.value as typeof usersStatusFilter)}>
+                            <option>All</option>
+                            <option>Active</option>
+                            <option>Inactive</option>
+                          </select>
+                        </label>
+                        <label className="settings-users-filter">
+                          <span>Access</span>
+                          <select value={usersAccessFilter} onChange={(event) => setUsersAccessFilter(event.target.value)}>
+                            <option value="All">All levels</option>
+                            {accessLevels.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}
+                          </select>
+                        </label>
+                      </div>
+
+                      {usersLoading ? (
+                        <p className="settings-users-state" role="status">Loading user accounts…</p>
+                      ) : (
+                        <div className="settings-users-table-wrap">
+                          <table className="settings-users-table">
+                            <thead>
+                              <tr>
+                                <th scope="col">User</th>
+                                <th scope="col">Position</th>
+                                <th scope="col">Office</th>
+                                <th scope="col">Access level</th>
+                                <th scope="col">Status</th>
+                                <th scope="col"><span className="sr-only">Actions</span></th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredManagedUsers.map((user) => (
+                                <tr key={user.id}>
+                                  <td>
+                                    <div className="settings-user-identity">
+                                      <span className="settings-user-avatar">
+                                        {`${user.first_name[0] ?? ''}${user.last_name[0] ?? ''}`.toUpperCase()}
+                                      </span>
+                                      <span>
+                                        <strong>{user.first_name} {user.last_name}</strong>
+                                        <small>{user.email}</small>
+                                      </span>
+                                    </div>
+                                  </td>
+                                  <td>{user.position || '—'}</td>
+                                  <td>{managementOffices.find((office) => office.officeID === user.office)?.name || '—'}</td>
+                                  <td>
+                                    <span className={user.acc_lvl === 0 || user.is_superuser ? 'settings-user-access admin' : 'settings-user-access'}>
+                                      {user.is_superuser ? 'Superuser' : accessLevelName(user.acc_lvl)}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <span className={user.is_active ? 'settings-user-status active' : 'settings-user-status inactive'}>
+                                      {user.is_active ? 'Active' : 'Inactive'}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <div className="settings-user-actions">
+                                      <button type="button" className="settings-user-action" onClick={() => openUserForm(user)} aria-label={`Edit ${user.email}`}>Edit</button>
+                                      <button
+                                        type="button"
+                                        className="settings-user-action"
+                                        disabled={user.id === currentUser.id}
+                                        onClick={() => void toggleUserStatus(user)}
+                                      >
+                                        {user.is_active ? 'Deactivate' : 'Activate'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="settings-user-action danger"
+                                        disabled={user.id === currentUser.id || user.is_superuser}
+                                        onClick={() => void deleteManagedUser(user)}
+                                      >
+                                        Delete
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                              {!filteredManagedUsers.length && (
+                                <tr><td className="settings-users-empty" colSpan={6}>No accounts match your search and filters.</td></tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      <p className="settings-users-footnote">
+                        Access levels 0–2 are privileged by the backend. Level 0 has administrator access. Superuser accounts cannot be deleted here.
+                      </p>
+                    </>
+                  )}
+
+                  {userFormOpen && (
+                    <div className="settings-user-modal-backdrop" role="presentation">
+                      <section className="settings-user-modal" role="dialog" aria-modal="true" aria-labelledby="settings-user-form-title">
+                        <div className="settings-user-modal-heading">
+                          <div>
+                            <h2 id="settings-user-form-title">{editingUserId === null ? 'Add user account' : 'Edit user account'}</h2>
+                            <p>Enter the account details and choose its access level.</p>
+                          </div>
+                          <button type="button" className="asset-modal-close" aria-label="Close form" onClick={() => setUserFormOpen(false)}><X size={18} /></button>
+                        </div>
+                        <form className="settings-user-form" onSubmit={(event) => void submitUserForm(event)}>
+                          <label className="settings-field">
+                            <span>Email address</span>
+                            <input required type="email" autoComplete="email" value={userDraft.email} onChange={(event) => setUserDraft({ ...userDraft, email: event.target.value })} />
+                          </label>
+                          <div className="settings-user-form-grid">
+                            <label className="settings-field">
+                              <span>First name</span>
+                              <input required autoComplete="given-name" value={userDraft.first_name} onChange={(event) => setUserDraft({ ...userDraft, first_name: event.target.value })} />
+                            </label>
+                            <label className="settings-field">
+                              <span>Last name</span>
+                              <input required autoComplete="family-name" value={userDraft.last_name} onChange={(event) => setUserDraft({ ...userDraft, last_name: event.target.value })} />
+                            </label>
+                          </div>
+                          <label className="settings-field">
+                            <span>Position / designation</span>
+                            <input required value={userDraft.position} onChange={(event) => setUserDraft({ ...userDraft, position: event.target.value })} />
+                          </label>
+                          <div className="settings-user-form-grid">
+                            <label className="settings-field">
+                              <span>Office</span>
+                              <select required value={userDraft.office} onChange={(event) => setUserDraft({ ...userDraft, office: event.target.value })}>
+                                <option value="">Select an office</option>
+                                {managementOffices.map((office) => <option key={office.officeID} value={office.officeID}>{office.name}</option>)}
+                              </select>
+                            </label>
+                            <label className="settings-field">
+                              <span>Access level</span>
+                              <select value={userDraft.acc_lvl} onChange={(event) => setUserDraft({ ...userDraft, acc_lvl: event.target.value })}>
+                                {accessLevels.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}
+                              </select>
+                            </label>
+                          </div>
+                          <label className="settings-field">
+                            <span>{editingUserId === null ? 'Temporary password' : 'New password (optional)'}</span>
+                            <input
+                              required={editingUserId === null}
+                              type="password"
+                              autoComplete="new-password"
+                              minLength={8}
+                              value={userDraft.password}
+                              onChange={(event) => setUserDraft({ ...userDraft, password: event.target.value })}
+                            />
+                            <small>{editingUserId === null ? 'Give the user this password securely and ask them to change it.' : 'Leave blank to keep the current password.'}</small>
+                          </label>
+                          <label className="settings-user-active-toggle">
+                            <input type="checkbox" checked={userDraft.is_active} onChange={(event) => setUserDraft({ ...userDraft, is_active: event.target.checked })} />
+                            <span>Account is active and can sign in</span>
+                          </label>
+                          <div className="settings-user-form-actions">
+                            <button type="button" className="secondary-button" disabled={userSaving} onClick={() => setUserFormOpen(false)}>Cancel</button>
+                            <button type="submit" className="primary-button" disabled={userSaving || managementOffices.length === 0}>
+                              {userSaving ? 'Saving…' : editingUserId === null ? 'Create account' : 'Save changes'}
+                            </button>
+                          </div>
+                        </form>
+                      </section>
+                    </div>
+                  )}
+                </section>
+              ) : activeSettingsTab === 'Audit Log' ? (
                 <section className="settings-main-panel settings-audit-panel">
                   <div className="settings-audit-heading">
                     <h2>System Audit Log</h2>

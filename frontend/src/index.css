@@ -2666,6 +2666,357 @@ img {
   background: #fff;
 }
 
+.settings-users-panel {
+  min-width: 0;
+  padding: 20px;
+}
+
+.settings-users-heading,
+.settings-user-modal-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-users-heading h2,
+.settings-user-modal-heading h2,
+.settings-users-state h2 {
+  margin: 0;
+  color: #24354b;
+  font-size: 16px;
+}
+
+.settings-users-heading p,
+.settings-user-modal-heading p,
+.settings-users-state p {
+  margin: 6px 0 0;
+  color: #89909d;
+  font-size: 12px;
+}
+
+.settings-users-heading .primary-button {
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.settings-user-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.settings-user-stats article {
+  display: grid;
+  gap: 8px;
+  padding: 13px;
+  border: 1px solid #e7ebf2;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.settings-user-stats span {
+  color: #7c8ca4;
+  font-size: 11px;
+}
+
+.settings-user-stats strong {
+  color: #24354b;
+  font-size: 21px;
+}
+
+.settings-users-message {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.settings-users-message.error {
+  background: #fff1f1;
+  color: #b42318;
+}
+
+.settings-users-message.success {
+  background: #edf9f1;
+  color: #177245;
+}
+
+.settings-users-toolbar {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.settings-users-search {
+  display: flex;
+  min-width: 180px;
+  height: 36px;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid #dfe6ef;
+  border-radius: 7px;
+  color: #89909d;
+}
+
+.settings-users-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #25364c;
+  font: inherit;
+  font-size: 12px;
+}
+
+.settings-users-filter {
+  display: grid;
+  gap: 5px;
+  color: #536176;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.settings-users-filter select,
+.settings-user-form select,
+.settings-user-form input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #dfe6ef;
+  border-radius: 6px;
+  background: #fbfcfe;
+  color: #25364c;
+  font: inherit;
+  font-size: 12px;
+}
+
+.settings-users-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e7ebf2;
+  border-radius: 8px;
+}
+
+.settings-users-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.settings-users-table th {
+  padding: 11px 12px;
+  background: #f7f9fc;
+  color: #718198;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.settings-users-table td {
+  padding: 11px 12px;
+  border-top: 1px solid #edf0f5;
+  color: #526176;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.settings-user-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.settings-user-avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf4ff;
+  color: #2865e8;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.settings-user-identity > span:last-child {
+  display: grid;
+  gap: 3px;
+}
+
+.settings-user-identity strong {
+  color: #34445a;
+  font-size: 11px;
+}
+
+.settings-user-identity small {
+  color: #89909d;
+  font-size: 10px;
+}
+
+.settings-user-access,
+.settings-user-status {
+  display: inline-flex;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: #f0f3f7;
+  color: #536176;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.settings-user-access.admin {
+  background: #edf4ff;
+  color: #1e5dc3;
+}
+
+.settings-user-status.active {
+  background: #edf9f1;
+  color: #177245;
+}
+
+.settings-user-status.inactive {
+  background: #fff1f1;
+  color: #b42318;
+}
+
+.settings-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-user-action {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #2865e8;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-user-action.danger {
+  color: #b42318;
+}
+
+.settings-user-action:disabled {
+  color: #aeb8c6;
+  cursor: not-allowed;
+}
+
+.settings-users-empty {
+  padding: 28px !important;
+  color: #89909d !important;
+  text-align: center;
+}
+
+.settings-users-state {
+  padding: 28px 16px;
+  color: #718198;
+  font-size: 12px;
+  text-align: center;
+}
+
+.settings-users-footnote {
+  margin: 12px 0 0;
+  color: #89909d;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.settings-user-modal-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  place-items: center;
+  padding: 24px;
+  background: rgba(14, 26, 43, 0.52);
+}
+
+.settings-user-modal {
+  width: min(100%, 560px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid #e7ebf2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(13, 30, 55, 0.22);
+}
+
+.settings-user-modal-heading {
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.settings-user-form {
+  display: grid;
+  gap: 13px;
+}
+
+.settings-user-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.settings-user-form .settings-field input,
+.settings-user-form .settings-field select {
+  width: 100%;
+}
+
+.settings-user-form .settings-field small {
+  color: #89909d;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.settings-user-active-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #536176;
+  font-size: 11px;
+}
+
+.settings-user-active-toggle input {
+  accent-color: #1d6ff3;
+}
+
+.settings-user-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 4px;
+}
+
+.settings-user-form-actions button {
+  cursor: pointer;
+}
+
+.settings-user-form-actions button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 .settings-notification-panel {
   width: min(100%, 500px);
   padding: 16px 15px 10px;
